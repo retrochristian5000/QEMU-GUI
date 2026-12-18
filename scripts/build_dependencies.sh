@@ -210,7 +210,9 @@ download_all () {
     download $SPICE_CLIENT_SRC
     download $ZSTD_SRC
     download $SLIRP_SRC
-    download $QEMU_SRC
+    if [ "$QEMU_EXTERNAL" = 0 ]; then
+        download "$QEMU_SRC"
+    fi
     if [ -z "$SKIP_USB_BUILD" ]; then
         download $USB_SRC
         download $USBREDIR_SRC
@@ -951,6 +953,7 @@ remove_shared_gst_plugins () {
 ARCH=
 REBUILD=
 QEMU_DIR=
+QEMU_EXTERNAL=0
 REDOWNLOAD=
 PLATFORM_FAMILY_NAME=
 while [ "x$1" != "x" ]; do
@@ -966,7 +969,12 @@ while [ "x$1" != "x" ]; do
         REBUILD=y
         ;;
     -q | --qemu )
+        if [ -z "${2:-}" ]; then
+            echo >&2 "error: $1 requires a QEMU source directory"
+            exit 1
+        fi
         QEMU_DIR="$2"
+        QEMU_EXTERNAL=1
         shift
         ;;
     -p )
@@ -1088,7 +1096,7 @@ export SDK
 export SDKMINVER
 
 # Setup directories
-BASEDIR="$(dirname "$(realpath $0)")"
+BASEDIR="$(dirname "$(realpath "$0")")"
 BUILD_DIR="build-$PLATFORM_FAMILY_NAME-$ARCH"
 SYSROOT_DIR="sysroot-$PLATFORM_FAMILY_NAME-$ARCH"
 PATCHES_DIR="$BASEDIR/../patches"
@@ -1096,14 +1104,31 @@ PATCHES_DIR="$BASEDIR/../patches"
 # Include URL list
 source "$PATCHES_DIR/sources"
 
-if [ -z "$QEMU_DIR" ]; then
-    FILE="$(basename $QEMU_SRC)"
+if [ "$QEMU_EXTERNAL" = 0 ]; then
+    FILE="$(basename "$QEMU_SRC")"
     QEMU_DIR="$BUILD_DIR/${FILE%.tar.*}"
-elif [ ! -d "$QEMU_DIR" ]; then
-    echo "${RED}Cannot find: ${QEMU_DIR}...${NC}"
-    exit 1
 else
+    if [ ! -x "$QEMU_DIR/configure" ] || [ ! -r "$QEMU_DIR/scripts/meson-buildoptions.sh" ]; then
+        echo >&2 "error: not a QEMU source checkout: $QEMU_DIR"
+        exit 1
+    fi
     QEMU_DIR="$(realpath "$QEMU_DIR")"
+    # A normal QEMU executable cannot replace the shared backend UTM loads.
+    # Check before acquiring dependencies or deleting the current sysroot.
+    if ! grep -Fq -- '--enable-shared-lib)' "$QEMU_DIR/scripts/meson-buildoptions.sh"; then
+        echo >&2 "error: $QEMU_DIR does not support --enable-shared-lib; -q requires a UTM-compatible QEMU checkout"
+        exit 1
+    fi
+    case " $QEMU_PLATFORM_BUILD_FLAGS " in
+        *" --with-coroutine=libucontext "*)
+            if ! grep -Fq -- '--enable-ucontext)' "$QEMU_DIR/scripts/meson-buildoptions.sh" ||
+               ! grep -Fq "'libucontext'" "$QEMU_DIR/meson_options.txt"; then
+                echo >&2 "error: $QEMU_DIR lacks the libucontext backend required for $PLATFORM"
+                exit 1
+            fi
+            ;;
+    esac
+    printf 'Using external QEMU source: %s\n' "$QEMU_DIR"
 fi
 
 [ -d "$SYSROOT_DIR" ] || mkdir -p "$SYSROOT_DIR"
@@ -1196,7 +1221,7 @@ mkdir -p "$PREFIX/Frameworks"
 copy_private_headers
 build_pkg_config
 build_qemu_dependencies
-build $QEMU_DIR --cross-prefix="" $QEMU_PLATFORM_BUILD_FLAGS $QEMU_DEBUG_FLAGS
+build "$QEMU_DIR" --cross-prefix="" $QEMU_PLATFORM_BUILD_FLAGS $QEMU_DEBUG_FLAGS
 build_spice_client
 build_vulkan_drivers
 build_d3d_drivers

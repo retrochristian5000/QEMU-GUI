@@ -41,6 +41,13 @@ If you want to build the dependencies yourself, it is highly recommended that yo
    Make sure to add `bison` to your `$PATH` environment variable!
     `export PATH=/usr/local/opt/bison/bin:/opt/homebrew/opt/bison/bin:$PATH`
 3. Run `./scripts/build_dependencies.sh -p PLATFORM -a ARCHITECTURE` where `ARCHITECTURE` is the last part of the table above (e.g. `x86_64`) and `PLATFORM` is the first part (e.g. `ios_simulator-tci`).
+
+   To test a different QEMU backend, add `-q /path/to/qemu`. Use a disposable
+   checkout: the script configures and builds QEMU in that directory. The
+   checkout must already include UTM's shared-library support and, for mobile
+   targets that select it, libucontext support. The script does not fetch or
+   patch the bundled QEMU when `-q` is set. Other dependencies are unchanged.
+   Passing these checks does not guarantee runtime compatibility with UTM.
 4. Repeat the above for any other platforms and architectures you wish to target.
 
 ## Building UTM
