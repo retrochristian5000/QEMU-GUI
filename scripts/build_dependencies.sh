@@ -116,8 +116,8 @@ retry () {
 
 download () {
     URL=$1
-    FILE="$(basename $URL)"
-    NAME="${FILE%.tar.*}"
+    FILE="$(basename "$URL")"
+    NAME="${2:-${FILE%.tar.*}}"
     TARGET="$BUILD_DIR/$FILE"
     DIR="$BUILD_DIR/$NAME"
     PATCH="$PATCHES_DIR/${NAME}.patch"
@@ -134,7 +134,13 @@ download () {
         rm -rf "$DIR"
     fi
     echo "${GREEN}Unpacking ${NAME}...${NC}"
-    tar -xf "$TARGET" -C "$BUILD_DIR"
+    if [ "$#" -gt 1 ]; then
+        # GitHub commit archives have a repository-and-revision root.
+        mkdir -p "$DIR"
+        tar -xf "$TARGET" --strip-components=1 -C "$DIR"
+    else
+        tar -xf "$TARGET" -C "$BUILD_DIR"
+    fi
     if [ -f "$PATCH" ]; then
         echo "${GREEN}Patching ${NAME}...${NC}"
         patch -d "$DIR" -p1 < "$PATCH"
@@ -226,7 +232,7 @@ download_all () {
     clone $MESA_REPO $MESA_COMMIT
     clone $MOLTENVK_REPO $MOLTENVK_COMMIT
     clone_moltenvk_dependences $MOLTENVK_REPO
-    download $LLVM15_SRC
+    download "$LLVM15_SRC" "$LLVM15_NAME"
     clone $DXMT_REPO $DXMT_COMMIT
     clone $D3DMETAL_REPO $D3DMETAL_COMMIT
 }
@@ -898,7 +904,6 @@ build_vulkan_drivers () {
 }
 
 build_d3d_drivers () {
-    LLVM15_NAME=$(basename "${LLVM15_SRC%.tar.*}")
     cmake_build "$BUILD_DIR/$LLVM15_NAME/llvm" -DLLVM_ENABLE_ZSTD=Off -DLLVM_TARGETS_TO_BUILD="" -DLLVM_BUILD_TOOLS=Off -DLLVM_VERSION_PRINTER_SHOW_HOST_TARGET_INFO=Off -DLLVM_ENABLE_TERMINFO=Off
     (
         case $PLATFORM in

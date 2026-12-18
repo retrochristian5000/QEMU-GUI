@@ -48,6 +48,10 @@ If you want to build the dependencies yourself, it is highly recommended that yo
    targets that select it, libucontext support. The script does not fetch or
    patch the bundled QEMU when `-q` is set. Other dependencies are unchanged.
    Passing these checks does not guarantee runtime compatibility with UTM.
+
+   DXMT uses the separate LLVM 15.0.7 revision in `patches/sources`.
+   The Apple linker fixes live in that revision, so the dependency build
+   does not apply a separate LLVM patch or substitute the host compiler.
 4. Repeat the above for any other platforms and architectures you wish to target.
 
 ## Building UTM
