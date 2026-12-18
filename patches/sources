@@ -6,7 +6,11 @@ PKG_CONFIG_SRC="https://pkgconfig.freedesktop.org/releases/pkg-config-0.29.2.tar
 # Source files for qemu
 FFI_SRC="https://github.com/libffi/libffi/releases/download/v3.5.0/libffi-3.5.0.tar.gz"
 ICONV_SRC="http://ftp.gnu.org/gnu/libiconv/libiconv-1.16.tar.gz"
-GETTEXT_SRC="http://ftp.gnu.org/gnu/gettext/gettext-0.22.5.tar.gz"
+GETTEXT_SRC="https://ftp.gnu.org/gnu/gettext/gettext-0.22.5.tar.gz"
+# The release tarball supplies generated configure files absent from Git.
+GETTEXT_PATCH_REV="cae954118cc5e6d766d22c663c38ca1862aec4d7"
+GETTEXT_PATCH_SRC="https://raw.githubusercontent.com/retrochristian5000/GNU-gettext/${GETTEXT_PATCH_REV}/release-patches/gettext-0.22.5-utm.patch"
+GETTEXT_PATCH_SHA256="c3ef7b0b2d9dea030db83fbcab9b69ebe8267d5513955cd6b3dec9af8538722c"
 PNG_SRC="https://ftp.osuosl.org/pub/blfs/conglomeration/libpng/libpng-1.6.48.tar.xz"
 JPEG_TURBO_SRC="https://ftp.osuosl.org/pub/blfs/conglomeration/libjpeg-turbo/libjpeg-turbo-1.5.3.tar.gz"
 GLIB_SRC="https://download.gnome.org/sources/glib/2.83/glib-2.83.0.tar.xz"

@@ -120,7 +120,11 @@ download () {
     NAME="${2:-${FILE%.tar.*}}"
     TARGET="$BUILD_DIR/$FILE"
     DIR="$BUILD_DIR/$NAME"
-    PATCH="$PATCHES_DIR/${NAME}.patch"
+    PATCH="${3:-$PATCHES_DIR/${NAME}.patch}"
+    if [ -n "${3:-}" ] && [ ! -f "$PATCH" ]; then
+        echo >&2 "Required release patch is missing: $PATCH"
+        return 1
+    fi
     DATA="$PATCHES_DIR/data/${NAME}"
     if [ -f "$TARGET" -a -z "$REDOWNLOAD" ]; then
         echo "${GREEN}$TARGET already downloaded! Run with -d to force re-download.${NC}"
@@ -134,7 +138,7 @@ download () {
         rm -rf "$DIR"
     fi
     echo "${GREEN}Unpacking ${NAME}...${NC}"
-    if [ "$#" -gt 1 ]; then
+    if [ -n "${2:-}" ]; then
         # GitHub commit archives have a repository-and-revision root.
         mkdir -p "$DIR"
         tar -xf "$TARGET" --strip-components=1 -C "$DIR"
@@ -149,6 +153,35 @@ download () {
         echo "${GREEN}Patching data ${NAME}...${NC}"
         cp -r "$DATA/" "$DIR"
     fi
+}
+
+# Validate an overlay before passing it to download, including on cache hits.
+patch_checksum_matches () {
+    local digest
+    [ -f "$1" ] || return 1
+    digest="$(shasum -a 256 < "$1")" || return 1
+    [ "${digest%% *}" = "$2" ]
+}
+
+download_gettext () {
+    local overlay tmp
+    overlay="$BUILD_DIR/$(basename "$GETTEXT_PATCH_SRC")"
+    if [ -n "$REDOWNLOAD" ] ||
+        ! patch_checksum_matches "$overlay" "$GETTEXT_PATCH_SHA256"; then
+        tmp="$overlay.download.$$"
+        (set -C; : > "$tmp") || return 1
+        if ! retry curl -f -L -o "$tmp" "$GETTEXT_PATCH_SRC" ||
+            ! patch_checksum_matches "$tmp" "$GETTEXT_PATCH_SHA256"; then
+            rm -f "$tmp"
+            echo >&2 "Could not fetch or verify the pinned gettext release patch."
+            return 1
+        fi
+        if ! mv -f "$tmp" "$overlay"; then
+            rm -f "$tmp"
+            return 1
+        fi
+    fi
+    download "$GETTEXT_SRC" "" "$overlay"
 }
 
 # Discard any partial clone from a previous attempt so that a retry starts clean.
@@ -193,7 +226,7 @@ download_all () {
     download $PKG_CONFIG_SRC
     download $FFI_SRC
     download $ICONV_SRC
-    download $GETTEXT_SRC
+    download_gettext
     download $PNG_SRC
     download $JPEG_TURBO_SRC
     download $GLIB_SRC
